@@ -1,19 +1,3 @@
-# Architecture — webhook-inspector-tool
-
-Frontend: svelte on port 5112. Backend: rust on port 8112. Database: embedded-sqlite. CORS allowlist: http://localhost:5112.
-
-## Required topology
-- `apps/web/` frontend with Tailwind v4 (`@import "tailwindcss"` and `@theme`).
-- `apps/api/` native rust backend; its manifest and entrypoint are native to the runtime.
-- `packages/shared/` versioned DTOs shared with the frontend.
-- `docker/` deployment assets.
-
-## Responsive contract
-Cards must be verified at 360px, 390px, and 430px; controls reserve 44x44px minimum touch envelopes.
-
-## Persistence and API
-DDL/ORM migrations, DTOs, validation, pagination, and error envelopes are mandatory and must remain synchronized.
-
 ## Real-Time Webhook Inspector — Architecture
 
 ### 1. Purpose

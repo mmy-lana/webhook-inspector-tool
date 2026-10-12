@@ -1,7 +1,41 @@
-# Tasks — webhook-inspector-tool
+## Task Checklist
 
-- [ ] Implement native rust service and manifest.
-- [ ] Apply complete DDL/ORM migrations and DTO contract tests.
-- [ ] Build Tailwind v4 UI with 360/390/430px responsive cards.
-- [ ] Verify CORS, ports 5112/8112, health checks, and 44x44px touch targets.
-- [ ] Add tests and container health checks; do not use placeholders.
+- [ ] **Task 1 — Environment baseline, shared contracts, and DB init**
+  - [ ] Scaffold Turborepo workspace (`frontend/`, `backend/`, `packages/shared/`, `docker/`)
+  - [ ] Pin toolchain via `packageManager` + engines: latest Node/pnpm/Turbo, Rust stable latest
+  - [ ] Define `packages/shared` DTOs and status enums (see specs/01) with validation helpers
+  - [ ] Backend: Axum skeleton on 8112, Serde models, `ApiResponseEnvelope<T>`, health endpoint
+  - [ ] Turso/LibSQL embedded file mode; migration runner + full DDL from specs/01
+  - [ ] tower-http CorsLayer explicitly allowing `http://localhost:5112`; trace + body-limit layers
+  - [ ] Vite dev server on 5112 with `/api` + `/sse` proxy; smoke test create-bin → capture round trip
+- [ ] **Task 2 — Design system primitives & atomic UI**
+  - [ ] Tailwind v4 `@theme` DevTools dark console tokens (palette, mono font, syntax colors)
+  - [ ] Atoms: Button, CopyButton, Badge, Spinner, Tooltip, IconButton (≥44×44px touch targets)
+  - [ ] Molecules: RequestRow, HeaderTable, PayloadViewer with JSON syntax highlighting, StatusPill, EmptyState, Toast
+  - [ ] Split-pane layout shell with mobile-first stacked behavior at 360/390/430/768/1024+
+  - [ ] Component tests + visual smoke checklist per specs/02
+- [ ] **Task 3 — Feature Module 1: Endpoint tunnel & capture (end-to-end)**
+  - [ ] Bin creation API + slug generation (CSPRNG base62) + bin detail API
+  - [ ] Catch-all capture route `/hook/:slug/*` for any method; header/query/body capture via Serde
+  - [ ] Binary vs UTF-8 body handling, chunked encoding, size/truncation rules
+  - [ ] SSE broadcast hub + `/api/events/:slug` stream with keepalive & cursor heal
+  - [ ] Frontend live feed: auto-scrolling request list, connection-status banner, copy-URL affordance
+- [ ] **Task 4 — Feature Module 2: Request inspector & replay (end-to-end)**
+  - [ ] Request detail API (full headers, parsed payload variants, raw body, hex preview)
+  - [ ] PayloadViewer: pretty JSON with syntax highlighting, raw view, headers/form/binary tabs
+  - [ ] Replay-to-target: configure target URL/method/headers, execute, show replay result diff
+  - [ ] curl export shape + CopyButton integration; per-request delete; bin filter/search
+  - [ ] Retention admin: per-bin max requests, TTL display, manual "clear bin"
+- [ ] **Task 5 — Routing shell, state, and responsive verification**
+  - [ ] SPA routes: Home/Bin list, Bin workspace (feed + inspector), 404, deep-link to request
+  - [ ] Runes-based stores: bins, live feed, selection, filters, SSE connection state
+  - [ ] Responsive verification matrix 360/390/430/768/1024+ (split-pane → stacked)
+  - [ ] Error boundaries, empty/loading states, keyboard navigation, a11y pass
+- [ ] **Task 6 — Production docker orchestration & build verification**
+  - [ ] Multi-stage `Dockerfile.backend` (cargo build → slim runtime) and `Dockerfile.frontend` (node build → nginx)
+  - [ ] nginx.conf: SPA fallback, `/api` + unbuffered `/sse` proxy to backend:8112
+  - [ ] compose.yaml: two services + named volume for SQLite file; no external DB port
+  - [ ] `turbo build` full green build; end-to-end smoke against compose stack on 5112
+  - [ ] Docs: README run instructions, env reference, retention/limits table
+
+---
