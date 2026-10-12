@@ -1,0 +1,7 @@
+[package]
+name="webhook-inspector-tool"
+version="0.1.0"
+edition="2021"
+[dependencies]
+axum="latest"
+tokio={version="latest",features=["full"]}

@@ -1,0 +1,16 @@
+services:
+  web:
+    image: node:latest
+    working_dir: /workspace
+    command: sh -c "corepack enable && pnpm dev --host 0.0.0.0 --port 5112"
+    ports:
+      - "5112:5112"
+    environment:
+      VITE_API_URL: http://localhost:8112
+  api:
+    build: ./apps/api
+    ports:
+      - "8112:8112"
+    environment:
+      PORT: 8112
+      CORS_ORIGIN: http://localhost:5112
