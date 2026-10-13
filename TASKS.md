@@ -14,12 +14,12 @@
   - [x] Molecules: RequestRow, HeaderTable, PayloadViewer with JSON syntax highlighting, StatusPill, EmptyState, Toast
   - [x] Split-pane layout shell with mobile-first stacked behavior at 360/390/430/768/1024+
   - [x] Component tests + visual smoke checklist per specs/02
-- [ ] **Task 3 — Feature Module 1: Endpoint tunnel & capture (end-to-end)**
-  - [ ] Bin creation API + slug generation (CSPRNG base62) + bin detail API
-  - [ ] Catch-all capture route `/hook/:slug/*` for any method; header/query/body capture via Serde
-  - [ ] Binary vs UTF-8 body handling, chunked encoding, size/truncation rules
-  - [ ] SSE broadcast hub + `/api/events/:slug` stream with keepalive & cursor heal
-  - [ ] Frontend live feed: auto-scrolling request list, connection-status banner, copy-URL affordance
+- [x] **Task 3 — Feature Module 1: Endpoint tunnel & capture (end-to-end)**
+  - [x] Bin creation API + slug generation (CSPRNG base62) + bin detail API
+  - [x] Catch-all capture route `/hook/:slug/*` for any method; header/query/body capture via Serde
+  - [x] Binary vs UTF-8 body handling, chunked encoding, size/truncation rules
+  - [x] SSE broadcast hub + `/api/events/:slug` stream with keepalive & cursor heal
+  - [x] Frontend live feed: auto-scrolling request list, connection-status banner, copy-URL affordance
 - [ ] **Task 4 — Feature Module 2: Request inspector & replay (end-to-end)**
   - [ ] Request detail API (full headers, parsed payload variants, raw body, hex preview)
   - [ ] PayloadViewer: pretty JSON with syntax highlighting, raw view, headers/form/binary tabs
