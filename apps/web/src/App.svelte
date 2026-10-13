@@ -1,66 +1,86 @@
 <script lang="ts">
+  import { initRouter, route } from './lib/router.svelte';
+  import HomeView from './lib/components/HomeView.svelte';
+  import BinWorkspace from './lib/components/BinWorkspace.svelte';
+  import EmptyState from './lib/components/EmptyState.svelte';
+  import ToastHost from './lib/components/ToastHost.svelte';
+  import Button from './lib/components/Button.svelte';
   import { api } from './lib/api/client';
   import type { Bin } from '@webhook-inspector/shared';
-  import BinWorkspace from './lib/components/BinWorkspace.svelte';
-  import CopyButton from './lib/components/CopyButton.svelte';
-  import ToastHost from './lib/components/ToastHost.svelte';
-  import EmptyState from './lib/components/EmptyState.svelte';
-  import { pushToast } from './lib/stores/app.svelte';
-  import { SseClient } from './lib/sse/client';
-  import { feed } from './lib/stores/app.svelte';
+  import { navigate } from './lib/router.svelte';
 
-  let bin = $state<Bin | null>(null);
-  let creating = $state(false);
-  let healthOk = $state<boolean | null>(null);
+  let { children }: { children?: import('svelte').Snippet } = $props();
 
-  async function checkHealth(): Promise<void> {
-    try {
-      const res = await api.health();
-      healthOk = res.data.ok;
-    } catch {
-      healthOk = false;
-    }
-  }
+  initRouter();
 
-  async function createBin(): Promise<void> {
-    creating = true;
-    try {
-      const res = await api.createBin({});
-      bin = res.data;
-      pushToast('ok', 'bin created');
-    } catch (e) {
-      pushToast('err', e instanceof Error ? e.message : 'failed to create bin');
-    } finally {
-      creating = false;
-    }
-  }
+  let loadedBin = $state<Bin | null>(null);
+  let binError = $state<string | null>(null);
+  let currentSlug = $state<string | null>(null);
 
+  // Load the bin when the route changes to a bin slug.
   $effect(() => {
-    void checkHealth();
+    const r = route.current;
+    if (r.name !== 'bin') {
+      loadedBin = null;
+      binError = null;
+      currentSlug = null;
+      return;
+    }
+    if (currentSlug === r.slug && loadedBin) return;
+    binError = null;
+    currentSlug = r.slug;
+    api
+      .getBin(r.slug)
+      .then((res) => (loadedBin = res.data))
+      .catch((e) => (binError = e instanceof Error ? e.message : 'bin not found'));
   });
+
+  function goHome(): void {
+    navigate('/');
+  }
 </script>
 
 <main class="shell">
-  {#if bin}
-    <BinWorkspace bin={bin} onBack={() => { bin = null; feed.connection = 'connecting'; }} />
-  {:else}
-    <header class="toolbar">
-      <h1>Webhook Inspector</h1>
-      <span class="health" class:up={healthOk === true} class:down={healthOk === false}>
-        {healthOk === null ? 'checking…' : healthOk ? 'api: up' : 'api: down'}
-      </span>
-    </header>
-    <section class="home">
-      <button type="button" class="primary" onclick={createBin} disabled={creating}>
-        {creating ? 'Creating…' : 'Create bin'}
-      </button>
+  <svelte:boundary onerror={() => {}}>
+    {#if route.current.name === 'home'}
+      <header class="toolbar">
+        <h1><a href="#/" class="brand">Webhook Inspector</a></h1>
+      </header>
+      <HomeView />
+    {:else if route.current.name === 'bin' && loadedBin}
+      <header class="toolbar slim">
+        <h1><a href="#/" class="brand">Webhook Inspector</a></h1>
+        <span class="crumb">/ {loadedBin.slug}</span>
+      </header>
+      <div class="workspace-area">
+        <BinWorkspace
+          bin={loadedBin}
+          onBack={goHome}
+          initialRequestId={route.current.requestId}
+        />
+      </div>
+    {:else if route.current.name === 'bin' && binError}
+      <EmptyState icon="∅" title="This bin no longer exists" hint={binError}>
+        <Button text="Create a new bin" variant="primary" onClick={goHome} />
+      </EmptyState>
+    {:else if route.current.name === 'not-found'}
+      <EmptyState icon="404" title="Page not found" hint="The route you followed does not exist.">
+        <Button text="Go home" variant="primary" onClick={goHome} />
+      </EmptyState>
+    {:else}
+      <EmptyState icon="…" title="Loading bin…" />
+    {/if}
+    {#snippet failed(error, reset)}
       <EmptyState
-        icon="⇄"
-        title="Create a short-lived webhook bin"
-        hint="Bins live for 24h, capture up to 500 requests, and stream every hit to this console over SSE."
-      />
-    </section>
-  {/if}
+        icon="!"
+        title="Something broke"
+        hint={String(error?.message ?? error)}
+      >
+        <Button text="Retry" variant="primary" onClick={reset} />
+      </EmptyState>
+    {/snippet}
+  </svelte:boundary>
+  {#if children}{@render children()}{/if}
   <ToastHost />
 </main>
 
@@ -71,38 +91,22 @@
     height: 100vh;
     max-width: 1600px;
     margin: 0 auto;
-    padding: 0 0 0;
   }
   .toolbar {
     display: flex;
     align-items: center;
-    gap: 16px;
-    padding: 12px 16px;
+    gap: 10px;
+    padding: 10px 16px;
     border-bottom: 1px solid var(--color-border-subtle);
   }
-  h1 {
-    font-size: 14px;
-    font-weight: 600;
-    margin: 0;
-  }
-  .health.up { color: var(--color-ok); }
-  .health.down { color: var(--color-err); }
-  .home {
+  .toolbar.slim { padding: 6px 12px; }
+  h1 { font-size: 14px; font-weight: 600; margin: 0; }
+  .brand { color: var(--color-text); text-decoration: none; }
+  .brand:hover { color: var(--color-accent); }
+  .crumb { color: var(--color-text-faint); font-family: var(--font-mono); font-size: 12px; }
+  .workspace-area {
+    flex: 1;
+    min-height: 0;
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    gap: 8px;
-    padding-top: 10vh;
   }
-  button.primary {
-    min-height: 44px;
-    padding: 0 20px;
-    background: var(--color-accent);
-    color: #141414;
-    border: none;
-    border-radius: var(--radius-panel);
-    font-family: var(--font-mono);
-    cursor: pointer;
-  }
-  button.primary:disabled { opacity: 0.6; cursor: default; }
 </style>

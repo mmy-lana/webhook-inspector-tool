@@ -53,8 +53,12 @@ export const api = {
       body: JSON.stringify(input),
     }),
 
-  listBins: (page = 1, limit = 50) =>
-    request<Bin[]>(`/api/bins?page=${page}&limit=${limit}`),
+  listBins: async (page = 1, limit = 50) => {
+    const res = await request<{ bins: Bin[]; page: number; limit: number; total: number }>(
+      `/api/bins?page=${page}&limit=${limit}`,
+    );
+    return { data: res.data.bins, meta: res.meta };
+  },
 
   getBin: (slug: string) => request<Bin>(`/api/bins/${encodeURIComponent(slug)}`),
 

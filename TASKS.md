@@ -26,11 +26,11 @@
   - [x] Replay-to-target: configure target URL/method/headers, execute, show replay result diff
   - [x] curl export shape + CopyButton integration; per-request delete; bin filter/search
   - [x] Retention admin: per-bin max requests, TTL display, manual "clear bin"
-- [ ] **Task 5 — Routing shell, state, and responsive verification**
-  - [ ] SPA routes: Home/Bin list, Bin workspace (feed + inspector), 404, deep-link to request
-  - [ ] Runes-based stores: bins, live feed, selection, filters, SSE connection state
-  - [ ] Responsive verification matrix 360/390/430/768/1024+ (split-pane → stacked)
-  - [ ] Error boundaries, empty/loading states, keyboard navigation, a11y pass
+- [x] **Task 5 — Routing shell, state, and responsive verification**
+  - [x] SPA routes: Home/Bin list, Bin workspace (feed + inspector), 404, deep-link to request
+  - [x] Runes-based stores: bins, live feed, selection, filters, SSE connection state
+  - [x] Responsive verification matrix 360/390/430/768/1024+ (split-pane → stacked)
+  - [x] Error boundaries, empty/loading states, keyboard navigation, a11y pass
 - [ ] **Task 6 — Production docker orchestration & build verification**
   - [ ] Multi-stage `Dockerfile.backend` (cargo build → slim runtime) and `Dockerfile.frontend` (node build → nginx)
   - [ ] nginx.conf: SPA fallback, `/api` + unbuffered `/sse` proxy to backend:8112

@@ -15,7 +15,7 @@
   import { invalidateAllRequests } from '../stores/detail-cache';
   import { pushToast } from '../stores/app.svelte';
 
-  let { bin, onBack }: { bin: Bin; onBack: () => void } = $props();
+  let { bin, onBack, initialRequestId = null }: { bin: Bin; onBack: () => void; initialRequestId?: string | null } = $props();
 
   let sse: SseClient | null = null;
   let listEl: HTMLElement | null = null;
@@ -158,10 +158,29 @@
 
   $effect(() => {
     resetFeed();
+    if (initialRequestId) feed.selectedId = initialRequestId;
     void loadHistory();
     connect();
     return () => sse?.close();
   });
+
+  function onKeydown(e: KeyboardEvent): void {
+    if (e.key === 'Escape') {
+      if (settingsOpen) settingsOpen = false;
+      else if (confirmingClear || confirmingDeleteBin) {
+        confirmingClear = false;
+        confirmingDeleteBin = false;
+      } else if (feed.selectedId) feed.selectedId = null;
+      else onBack();
+    } else if (e.key === 'j' || e.key === 'k') {
+      // j/k move selection down/up through the visible feed
+      if (!visible.length || document.activeElement?.tagName === 'INPUT' || document.activeElement?.tagName === 'TEXTAREA') return;
+      const idx = visible.findIndex((r) => r.id === feed.selectedId);
+      const next = e.key === 'j' ? Math.min(visible.length - 1, idx + 1) : Math.max(0, idx - 1);
+      feed.selectedId = visible[next]?.id ?? null;
+      document.querySelector(`[aria-label="Request ${visible[next]?.method} ${visible[next]?.path}"]`)?.scrollIntoView({ block: 'nearest' });
+    }
+  }
 </script>
 
 <div class="workspace">
@@ -249,6 +268,8 @@
   {/if}
 
   </div>
+
+<svelte:window onkeydown={onKeydown} />
 
 <ConfirmDialog
   open={confirmingClear}

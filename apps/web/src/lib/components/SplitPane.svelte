@@ -6,12 +6,24 @@
     minPanePx = 320,
   }: { left: import('svelte').Snippet; right: import('svelte').Snippet; initialSplit?: number; minPanePx?: number } = $props();
 
+  let containerEl: HTMLElement | null = null;
   let containerWidth = $state(0);
   let split = $state(initialSplit);
   let dragging = $state(false);
 
   const canDrag = $derived(containerWidth >= 768);
   const leftPct = $derived(Math.min(85, Math.max(15, split * 100)));
+
+  function measure(): void {
+    // Breakpoint is viewport-based (specs/02 §3): 768px window width.
+    containerWidth = window.innerWidth;
+  }
+
+  $effect(() => {
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  });
 
   function onPointerDown(e: PointerEvent): void {
     if (!canDrag) return;
@@ -30,7 +42,7 @@
 
 <div
   class="split"
-  bind:clientWidth={containerWidth}
+  bind:this={containerEl}
   class:stacked={containerWidth < 768}
   class:dragging
   role="presentation"
