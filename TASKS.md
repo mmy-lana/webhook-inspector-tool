@@ -8,12 +8,12 @@
   - [x] Turso/LibSQL embedded file mode; migration runner + full DDL from specs/01
   - [x] tower-http CorsLayer explicitly allowing `http://localhost:5112`; trace + body-limit layers
   - [x] Vite dev server on 5112 with `/api` + `/sse` proxy; smoke test create-bin → capture round trip
-- [ ] **Task 2 — Design system primitives & atomic UI**
-  - [ ] Tailwind v4 `@theme` DevTools dark console tokens (palette, mono font, syntax colors)
-  - [ ] Atoms: Button, CopyButton, Badge, Spinner, Tooltip, IconButton (≥44×44px touch targets)
-  - [ ] Molecules: RequestRow, HeaderTable, PayloadViewer with JSON syntax highlighting, StatusPill, EmptyState, Toast
-  - [ ] Split-pane layout shell with mobile-first stacked behavior at 360/390/430/768/1024+
-  - [ ] Component tests + visual smoke checklist per specs/02
+- [x] **Task 2 — Design system primitives & atomic UI**
+  - [x] Tailwind v4 `@theme` DevTools dark console tokens (palette, mono font, syntax colors)
+  - [x] Atoms: Button, CopyButton, Badge, Spinner, Tooltip, IconButton (≥44×44px touch targets)
+  - [x] Molecules: RequestRow, HeaderTable, PayloadViewer with JSON syntax highlighting, StatusPill, EmptyState, Toast
+  - [x] Split-pane layout shell with mobile-first stacked behavior at 360/390/430/768/1024+
+  - [x] Component tests + visual smoke checklist per specs/02
 - [ ] **Task 3 — Feature Module 1: Endpoint tunnel & capture (end-to-end)**
   - [ ] Bin creation API + slug generation (CSPRNG base62) + bin detail API
   - [ ] Catch-all capture route `/hook/:slug/*` for any method; header/query/body capture via Serde
