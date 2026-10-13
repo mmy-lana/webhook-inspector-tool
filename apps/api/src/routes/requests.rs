@@ -3,7 +3,7 @@ use crate::models::*;
 use crate::state::AppState;
 use crate::store;
 use axum::{
-    extract::{Path, Query, State},
+    extract::{ConnectInfo, Path, Query, State},
     http::StatusCode,
     Json,
 };
@@ -76,12 +76,20 @@ pub async fn curl_export(
 /// POST /api/requests/:id/replay
 pub async fn replay_request(
     State(state): State<AppState>,
+    ConnectInfo(addr): ConnectInfo<std::net::SocketAddr>,
+    headers: axum::http::HeaderMap,
     Path(id): Path<String>,
     body: axum::body::Bytes,
 ) -> Result<Envelope<ReplayResult>, AppError> {
     if body.len() > 64 * 1024 {
         return Err(AppError::PayloadTooLarge { limit_bytes: 64 * 1024 });
     }
+    let client_ip = crate::services::slug::resolve_client_ip(addr, &headers);
+    state
+        .limiter
+        .check(&format!("replay:{client_ip}"), 10, 60)
+        .await
+        .map_err(|retry| AppError::RateLimited { retry_after_secs: retry })?;
     let input: ReplayInput = if body.is_empty() {
         return Err(AppError::validation("targetUrl is required"));
     } else {
@@ -215,20 +223,18 @@ pub fn build_curl(req: &CapturedRequest, public_base_url: &str, bin_slug: &str) 
             continue;
         }
         if let Some(v) = v.as_str() {
-            cmd.push_str(&format!(" \\\n  -H {} {}", shell_quote(k), shell_quote(v)));
+            cmd.push_str(&format!(" \\\n  --header {}", shell_quote(&format!("{k}: {v}"))));
         }
     }
-    if let Some(ct) = &req.content_type {
-        if !ct.is_empty() && !req.headers.as_object().map(|o| o.keys().any(|k| k.eq_ignore_ascii_case("content-type"))).unwrap_or(false) {
-            cmd.push_str(&format!(" \\\n  -H {} {}", shell_quote("Content-Type"), shell_quote(ct)));
-        }
+    if req.body_truncated {
+        cmd.push_str(" \\\n  # body truncated at capture size limit");
     }
     if let Some(text) = &req.body_text {
         if !text.is_empty() {
-            cmd.push_str(&format!(" \\\n  --data {}", shell_quote(text)));
+            cmd.push_str(&format!(" \\\n  --data-raw {}", shell_quote(text)));
         }
     } else if req.body_encoding == BodyEncoding::Base64 {
-        cmd.push_str(" \\\n  # binary body: decode base64 to bytes and pass via --data-binary");
+        cmd.push_str(" \\\n  # body was binary — export via the download action and pass with --data-binary");
     }
     cmd.push_str(&format!(" \\\n  {}", shell_quote(&url)));
     cmd

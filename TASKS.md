@@ -20,12 +20,12 @@
   - [x] Binary vs UTF-8 body handling, chunked encoding, size/truncation rules
   - [x] SSE broadcast hub + `/api/events/:slug` stream with keepalive & cursor heal
   - [x] Frontend live feed: auto-scrolling request list, connection-status banner, copy-URL affordance
-- [ ] **Task 4 — Feature Module 2: Request inspector & replay (end-to-end)**
-  - [ ] Request detail API (full headers, parsed payload variants, raw body, hex preview)
-  - [ ] PayloadViewer: pretty JSON with syntax highlighting, raw view, headers/form/binary tabs
-  - [ ] Replay-to-target: configure target URL/method/headers, execute, show replay result diff
-  - [ ] curl export shape + CopyButton integration; per-request delete; bin filter/search
-  - [ ] Retention admin: per-bin max requests, TTL display, manual "clear bin"
+- [x] **Task 4 — Feature Module 2: Request inspector & replay (end-to-end)**
+  - [x] Request detail API (full headers, parsed payload variants, raw body, hex preview)
+  - [x] PayloadViewer: pretty JSON with syntax highlighting, raw view, headers/form/binary tabs
+  - [x] Replay-to-target: configure target URL/method/headers, execute, show replay result diff
+  - [x] curl export shape + CopyButton integration; per-request delete; bin filter/search
+  - [x] Retention admin: per-bin max requests, TTL display, manual "clear bin"
 - [ ] **Task 5 — Routing shell, state, and responsive verification**
   - [ ] SPA routes: Home/Bin list, Bin workspace (feed + inspector), 404, deep-link to request
   - [ ] Runes-based stores: bins, live feed, selection, filters, SSE connection state

@@ -9,6 +9,10 @@
   import IconButton from './IconButton.svelte';
   import CopyButton from './CopyButton.svelte';
   import ConfirmDialog from './ConfirmDialog.svelte';
+  import SplitPane from './SplitPane.svelte';
+  import RequestInspector from './RequestInspector.svelte';
+  import Button from './Button.svelte';
+  import { invalidateAllRequests } from '../stores/detail-cache';
   import { pushToast } from '../stores/app.svelte';
 
   let { bin, onBack }: { bin: Bin; onBack: () => void } = $props();
@@ -20,6 +24,12 @@
   let filterQuery = $state('');
   let filterMethods = $state<string[]>([]);
   let confirmingClear = $state(false);
+  let confirmingDeleteBin = $state(false);
+  let settingsOpen = $state(false);
+  let settingsName = $state('');
+  let settingsTtl = $state(86400);
+  let settingsMax = $state(500);
+  let settingsLocked = $state(false);
   let loading = $state(true);
   let lastSeq = $state(0);
 
@@ -110,6 +120,42 @@
     }
   }
 
+  function openSettings(): void {
+    settingsName = bin.name ?? '';
+    settingsTtl = bin.ttlSeconds;
+    settingsMax = bin.maxRequests;
+    settingsLocked = bin.isLocked;
+    settingsOpen = true;
+  }
+
+  async function saveSettings(): Promise<void> {
+    try {
+      const res = await api.patchBin(bin.slug, {
+        name: settingsName || undefined,
+        ttlSeconds: settingsTtl,
+        maxRequests: settingsMax,
+        isLocked: settingsLocked,
+      });
+      Object.assign(bin, res.data);
+      settingsOpen = false;
+      pushToast('ok', 'bin updated');
+    } catch (e) {
+      pushToast('err', e instanceof Error ? e.message : 'update failed');
+    }
+  }
+
+  async function deleteBin(): Promise<void> {
+    confirmingDeleteBin = false;
+    try {
+      await api.deleteBin(bin.slug);
+      invalidateAllRequests();
+      pushToast('ok', 'bin deleted');
+      onBack();
+    } catch (e) {
+      pushToast('err', e instanceof Error ? e.message : 'delete failed');
+    }
+  }
+
   $effect(() => {
     resetFeed();
     void loadHistory();
@@ -126,40 +172,83 @@
       <CopyButton value={captureUrl} label="Copy URL" />
       <IconButton icon="refresh" ariaLabel="Refresh" onClick={() => { void loadHistory(); connect(); }} />
       <IconButton icon="trash" ariaLabel="Clear bin" onClick={() => (confirmingClear = true)} />
+      <IconButton icon="settings" ariaLabel="Bin settings" onClick={openSettings} />
     </div>
     <span class="counts">{visible.length} requests</span>
   </header>
 
-  <div class="feed-col">
-    <ConnectionBanner state={feed.connection} onRetry={connect} />
-    {#if !atBottom && feed.pendingNew > 0}
-      <button type="button" class="jump-pill" onclick={jumpToLatest}>
-        {feed.pendingNew} new — jump to latest
-      </button>
-    {/if}
-    <div class="list" bind:this={listEl} onscroll={onScroll}>
-      {#if loading}
-        <div class="loading">loading…</div>
-      {:else}
-        {#each visible as r (r.id)}
-          <RequestRow
-            request={r}
-            selected={feed.selectedId === r.id}
-            onSelect={onSelect}
-            onDelete={onDeleteRequest}
-            flash={newIds.has(r.id)}
-          />
-        {:else}
-          <EmptyState
-            icon="◉"
-            title="No captures yet"
-            hint="Point a webhook at the URL above — requests appear here live over SSE."
-          />
-        {/each}
+  <SplitPane initialSplit={0.45} minPanePx={320}>
+    {#snippet left()}
+    <div class="feed-col">
+      <ConnectionBanner state={feed.connection} onRetry={connect} />
+      {#if !atBottom && feed.pendingNew > 0}
+        <button type="button" class="jump-pill" onclick={jumpToLatest}>
+          {feed.pendingNew} new — jump to latest
+        </button>
       {/if}
+      <div class="list" bind:this={listEl} onscroll={onScroll}>
+        {#if loading}
+          <div class="loading">loading…</div>
+        {:else}
+          {#each visible as r (r.id)}
+            <RequestRow
+              request={r}
+              selected={feed.selectedId === r.id}
+              onSelect={onSelect}
+              onDelete={onDeleteRequest}
+              flash={newIds.has(r.id)}
+            />
+          {:else}
+            <EmptyState
+              icon="◉"
+              title="No captures yet"
+              hint="Point a webhook at the URL above — requests appear here live over SSE."
+            />
+          {/each}
+        {/if}
+      </div>
     </div>
+    {/snippet}
+    {#snippet right()}
+      {#if feed.selectedId}
+        <RequestInspector
+          requestId={feed.selectedId}
+          onClose={() => (feed.selectedId = null)}
+          onDeleted={(id) => {
+            const idx = feed.requests.findIndex((r) => r.id === id);
+            if (idx >= 0) feed.requests.splice(idx, 1);
+            feed.selectedId = null;
+          }}
+        />
+      {:else}
+        <EmptyState
+          icon="⌕"
+          title="Select a request"
+          hint="Pick a row in the live feed to inspect headers, payload, query — replay it or export curl."
+        />
+      {/if}
+    {/snippet}
+  </SplitPane>
+
+  {#if settingsOpen}
+    <div class="settings-drawer">
+      <div class="settings-head">
+        <span>Bin settings</span>
+        <IconButton icon="close" ariaLabel="Close settings" onClick={() => (settingsOpen = false)} />
+      </div>
+      <label class="field"><span>Name</span><input type="text" bind:value={settingsName} /></label>
+      <label class="field"><span>TTL (seconds, 60–604800)</span><input type="number" bind:value={settingsTtl} min="60" max="604800" /></label>
+      <label class="field"><span>Max requests (1–5000)</span><input type="number" bind:value={settingsMax} min="1" max="5000" /></label>
+      <label class="field row"><input type="checkbox" bind:checked={settingsLocked} /><span>Locked (captures get 410 Gone)</span></label>
+      <p class="hint">Created {bin.createdAt} · {feed.requests.length} stored</p>
+      <div class="settings-actions">
+        <Button text="Save" variant="primary" onClick={saveSettings} />
+        <Button text="Delete bin" variant="danger" onClick={() => (confirmingDeleteBin = true)} />
+      </div>
+    </div>
+  {/if}
+
   </div>
-</div>
 
 <ConfirmDialog
   open={confirmingClear}
@@ -169,6 +258,16 @@
   danger
   onConfirm={clearBin}
   onCancel={() => (confirmingClear = false)}
+/>
+
+<ConfirmDialog
+  open={confirmingDeleteBin}
+  title="Delete bin"
+  message="The bin URL stops working immediately and all captures are removed."
+  confirmLabel="Delete bin"
+  danger
+  onConfirm={deleteBin}
+  onCancel={() => (confirmingDeleteBin = false)}
 />
 
 <style>
@@ -239,4 +338,38 @@
     padding: 12px;
     font-family: var(--font-mono);
   }
+  .settings-drawer {
+    position: fixed;
+    top: 0;
+    right: 0;
+    bottom: 0;
+    width: min(360px, 90vw);
+    background: var(--color-panel);
+    border-left: 1px solid var(--color-border-strong);
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    z-index: 40;
+    overflow: auto;
+    font-family: var(--font-mono);
+  }
+  .settings-head {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    font-size: 14px;
+  }
+  .field { display: flex; flex-direction: column; gap: 3px; font-size: 12px; color: var(--color-text-muted); }
+  .field.row { flex-direction: row; align-items: center; gap: 8px; }
+  .field input[type='text'], .field input[type='number'] {
+    background: var(--color-input);
+    border: 1px solid var(--color-border-subtle);
+    color: var(--color-text);
+    border-radius: var(--radius-panel);
+    padding: 8px 10px;
+    font-family: var(--font-mono);
+  }
+  .hint { color: var(--color-text-faint); font-size: 11px; }
+  .settings-actions { display: flex; gap: 8px; margin-top: auto; }
 </style>

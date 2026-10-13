@@ -50,7 +50,7 @@
     </button>
     {#if !collapsed}
       {#each entries as [k, v] (k)}
-        <JsonView {value: v} key={k} depth={depth + 1} {onToggle} collapsed={depth + 1 >= 2} />
+        <self value={v} key={k} depth={depth + 1} {onToggle} collapsed={depth + 1 >= 2} />
       {/each}
       <div class="closing tok-punct" style="margin-left: 12px">{Array.isArray(value) ? ']' : '}'}</div>
     {/if}
