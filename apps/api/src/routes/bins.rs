@@ -49,10 +49,61 @@ pub async fn create_bin(
     Ok(created(bin))
 }
 
+/// Constant-time equality for token comparison (prevents timing side channels).
+fn ct_eq(a: &[u8], b: &[u8]) -> bool {
+    if a.len() != b.len() {
+        return false;
+    }
+    let mut diff = 0u8;
+    for (x, y) in a.iter().zip(b.iter()) {
+        diff |= x ^ y;
+    }
+    diff == 0
+}
+
+/// Fail-closed guard for the aggregate bin listing: the per-bin security model
+/// is unguessable CSPRNG slugs, so a public global list that enumerates every
+/// bin (and thereby every capture URL) must be protected. When `ADMIN_TOKEN`
+/// is set, callers must present it via `Authorization: Bearer` or
+/// `x-admin-token` (constant-time compare). When it is unset the endpoint is
+/// rejected unless the operator opted in with `ALLOW_UNKEYED_ADMIN=true`
+/// (local development only).
+fn require_list_admin(headers: &axum::http::HeaderMap) -> Result<(), AppError> {
+    let expected = std::env::var("ADMIN_TOKEN").ok().filter(|t| !t.is_empty());
+    let Some(expected) = expected else {
+        let allow_unkeyed = std::env::var("ALLOW_UNKEYED_ADMIN")
+            .map(|v| v == "true" || v == "1")
+            .unwrap_or(false);
+        if allow_unkeyed {
+            return Ok(());
+        }
+        return Err(AppError::unauthorized(
+            "bin listing disabled: set ADMIN_TOKEN (or ALLOW_UNKEYED_ADMIN=true for local development)",
+        ));
+    };
+    let provided = headers
+        .get(axum::http::header::AUTHORIZATION)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|s| s.strip_prefix("Bearer "))
+        .map(|s| s.to_string())
+        .or_else(|| {
+            headers
+                .get("x-admin-token")
+                .and_then(|v| v.to_str().ok())
+                .map(|s| s.to_string())
+        });
+    match provided {
+        Some(p) if ct_eq(p.as_bytes(), expected.as_bytes()) => Ok(()),
+        _ => Err(AppError::unauthorized("missing or invalid admin token")),
+    }
+}
+
 pub async fn list_bins(
     State(state): State<AppState>,
+    headers: axum::http::HeaderMap,
     Query(q): Query<ListBinsQuery>,
 ) -> Result<Envelope<serde_json::Value>, AppError> {
+    require_list_admin(&headers)?;
     let conn = state.db.lock().await;
     let bins = crate::store::list_bins(&conn, q.page.unwrap_or(1), q.limit.unwrap_or(50))?;
     let meta_total = bins.len() as u64;

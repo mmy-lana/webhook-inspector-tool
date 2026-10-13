@@ -12,6 +12,10 @@ services:
       CORS_ORIGIN: http://localhost:5112
       SEED_DEMO: "true"
       APP_ENV: development
+      # Dev-only: the aggregate bin listing stays open for the local demo.
+      # Production deployments must set ADMIN_TOKEN and drop this flag.
+      ALLOW_UNKEYED_ADMIN: ${ALLOW_UNKEYED_ADMIN:-true}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}
     volumes:
       - sqlite-data:/data
     ports:

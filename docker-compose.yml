@@ -14,3 +14,7 @@ services:
     environment:
       PORT: 8112
       CORS_ORIGIN: http://localhost:5112
+      # Dev-only: the aggregate bin listing stays open for the local demo.
+      # Production deployments must set ADMIN_TOKEN and drop this flag.
+      ALLOW_UNKEYED_ADMIN: ${ALLOW_UNKEYED_ADMIN:-true}
+      ADMIN_TOKEN: ${ADMIN_TOKEN:-}

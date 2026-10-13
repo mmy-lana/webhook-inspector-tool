@@ -93,6 +93,7 @@ impl<T: Serialize> IntoResponse for Envelope<T> {
 #[derive(Debug)]
 pub enum AppError {
     NotFound { message: String },
+    Unauthorized { message: String },
     Validation { message: String, details: Vec<FieldIssue> },
     RateLimited { retry_after_secs: u64 },
     PayloadTooLarge { limit_bytes: i64 },
@@ -107,6 +108,9 @@ impl AppError {
     pub fn not_found(message: impl Into<String>) -> Self {
         AppError::NotFound { message: message.into() }
     }
+    pub fn unauthorized(message: impl Into<String>) -> Self {
+        AppError::Unauthorized { message: message.into() }
+    }
 }
 
 impl IntoResponse for AppError {
@@ -120,6 +124,9 @@ impl IntoResponse for AppError {
             Option<i64>,
         ) = match &self {
             AppError::NotFound { message } => (StatusCode::NOT_FOUND, "not_found", message.clone(), None, None, None),
+            AppError::Unauthorized { message } => {
+                (StatusCode::UNAUTHORIZED, "unauthorized", message.clone(), None, None, None)
+            }
             AppError::Validation { message, details } => {
                 (StatusCode::BAD_REQUEST, "validation", message.clone(), Some(details.clone()), None, None)
             }
@@ -175,6 +182,7 @@ impl std::fmt::Display for AppError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             AppError::NotFound { message } => write!(f, "not_found: {message}"),
+            AppError::Unauthorized { message } => write!(f, "unauthorized: {message}"),
             AppError::Validation { message, .. } => write!(f, "validation: {message}"),
             AppError::RateLimited { .. } => write!(f, "rate_limited"),
             AppError::PayloadTooLarge { .. } => write!(f, "payload_too_large"),
