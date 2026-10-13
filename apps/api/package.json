@@ -1,0 +1,9 @@
+{
+  "name": "@webhook-inspector/api",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "echo 'Rust backend: built via docker (rust:1-slim cargo build --release); see docker/Dockerfile.backend'",
+    "lint": "echo 'cargo clippy runs in docker'"
+  }
+}

@@ -3,5 +3,13 @@ dist/
 bin/
 .env
 *.db
+*.db-shm
+*.db-wal
+data/
 coverage/
 repomix-output.xml
+.pnpm-store/
+.turbo/
+target/
+.docker/
+.corepack/

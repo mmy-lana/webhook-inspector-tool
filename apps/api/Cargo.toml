@@ -1,7 +1,25 @@
 [package]
-name="webhook-inspector-tool"
-version="0.1.0"
-edition="2021"
+name = "webhook-inspector-api"
+version = "0.1.0"
+edition = "2021"
+
 [dependencies]
-axum="latest"
-tokio={version="latest",features=["full"]}
+axum = { version = "0.8", features = ["json", "tokio", "http1"] }
+tokio = { version = "1", features = ["full"] }
+tower = { version = "0.5", features = ["util"] }
+tower-http = { version = "0.6", features = ["cors", "trace", "limit", "catch-panic"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = { version = "1", features = ["preserve_order"] }
+rusqlite = { version = "0.37", features = ["bundled"] }
+uuid = { version = "1", features = ["v4"] }
+rand = "0.9"
+chrono = { version = "0.4", features = ["serde"] }
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter", "json"] }
+reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
+futures = "0.3"
+bytes = "1"
+percent-encoding = "2"
+
+[profile.release]
+opt-level = 2

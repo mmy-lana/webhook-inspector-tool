@@ -1,13 +1,13 @@
 ## Task Checklist
 
-- [ ] **Task 1 — Environment baseline, shared contracts, and DB init**
-  - [ ] Scaffold Turborepo workspace (`frontend/`, `backend/`, `packages/shared/`, `docker/`)
-  - [ ] Pin toolchain via `packageManager` + engines: latest Node/pnpm/Turbo, Rust stable latest
-  - [ ] Define `packages/shared` DTOs and status enums (see specs/01) with validation helpers
-  - [ ] Backend: Axum skeleton on 8112, Serde models, `ApiResponseEnvelope<T>`, health endpoint
-  - [ ] Turso/LibSQL embedded file mode; migration runner + full DDL from specs/01
-  - [ ] tower-http CorsLayer explicitly allowing `http://localhost:5112`; trace + body-limit layers
-  - [ ] Vite dev server on 5112 with `/api` + `/sse` proxy; smoke test create-bin → capture round trip
+- [x] **Task 1 — Environment baseline, shared contracts, and DB init**
+  - [x] Scaffold Turborepo workspace (`frontend/`, `backend/`, `packages/shared/`, `docker/`)
+  - [x] Pin toolchain via `packageManager` + engines: latest Node/pnpm/Turbo, Rust stable latest
+  - [x] Define `packages/shared` DTOs and status enums (see specs/01) with validation helpers
+  - [x] Backend: Axum skeleton on 8112, Serde models, `ApiResponseEnvelope<T>`, health endpoint
+  - [x] Turso/LibSQL embedded file mode; migration runner + full DDL from specs/01
+  - [x] tower-http CorsLayer explicitly allowing `http://localhost:5112`; trace + body-limit layers
+  - [x] Vite dev server on 5112 with `/api` + `/sse` proxy; smoke test create-bin → capture round trip
 - [ ] **Task 2 — Design system primitives & atomic UI**
   - [ ] Tailwind v4 `@theme` DevTools dark console tokens (palette, mono font, syntax colors)
   - [ ] Atoms: Button, CopyButton, Badge, Spinner, Tooltip, IconButton (≥44×44px touch targets)

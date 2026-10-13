@@ -1,23 +1,23 @@
 {
   "name": "webhook-inspector-tool",
   "private": true,
+  "packageManager": "pnpm@10.15.0",
+  "engines": {
+    "node": ">=22",
+    "pnpm": ">=10"
+  },
   "workspaces": [
     "apps/*",
     "packages/*"
   ],
   "scripts": {
-    "predev": "docker compose up -d",
-    "dev": "pnpm --parallel --filter ./apps/web dev",
-    "build": "pnpm --filter ./apps/web build",
-    "lint": "pnpm -r lint",
-    "test": "pnpm -r test"
-  },
-  "dependencies": {
-    "svelte": "latest",
-    "tailwindcss": "latest"
+    "build": "turbo run build",
+    "dev": "turbo run dev",
+    "lint": "turbo run lint",
+    "test": "turbo run test"
   },
   "devDependencies": {
-    "vite": "latest",
-    "@vitejs/plugin-react": "latest"
+    "turbo": "^2.5.0",
+    "typescript": "^5.9.0"
   }
 }
