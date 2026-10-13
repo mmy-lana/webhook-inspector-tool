@@ -31,11 +31,11 @@
   - [x] Runes-based stores: bins, live feed, selection, filters, SSE connection state
   - [x] Responsive verification matrix 360/390/430/768/1024+ (split-pane → stacked)
   - [x] Error boundaries, empty/loading states, keyboard navigation, a11y pass
-- [ ] **Task 6 — Production docker orchestration & build verification**
-  - [ ] Multi-stage `Dockerfile.backend` (cargo build → slim runtime) and `Dockerfile.frontend` (node build → nginx)
-  - [ ] nginx.conf: SPA fallback, `/api` + unbuffered `/sse` proxy to backend:8112
-  - [ ] compose.yaml: two services + named volume for SQLite file; no external DB port
-  - [ ] `turbo build` full green build; end-to-end smoke against compose stack on 5112
-  - [ ] Docs: README run instructions, env reference, retention/limits table
+- [x] **Task 6 — Production docker orchestration & build verification**
+  - [x] Multi-stage `Dockerfile.backend` (cargo build → slim runtime) and `Dockerfile.frontend` (node build → nginx)
+  - [x] nginx.conf: SPA fallback, `/api` + unbuffered `/sse` proxy to backend:8112
+  - [x] compose.yaml: two services + named volume for SQLite file; no external DB port
+  - [x] `turbo build` full green build; end-to-end smoke against compose stack on 5112
+  - [x] Docs: README run instructions, env reference, retention/limits table
 
 ---

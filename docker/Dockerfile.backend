@@ -1,0 +1,24 @@
+# --- build stage ---
+FROM rust:1-slim AS build
+WORKDIR /build
+# Manifest first for better layer caching of dependencies
+COPY apps/api/Cargo.toml apps/api/Cargo.lock* ./
+RUN mkdir src && echo "fn main() {}" > src/main.rs && cargo build --release || true
+COPY apps/api/src ./src
+RUN touch src/main.rs && cargo build --release
+
+# --- runtime stage ---
+FROM debian:bookworm-slim AS runtime
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+COPY --from=build /build/target/release/webhook-inspector-api /usr/local/bin/webhook-inspector-api
+ENV API_PORT=8112 \
+    DATABASE_URL=file:/data/webhook-inspector.db \
+    PUBLIC_BASE_URL=http://localhost:8112 \
+    CORS_ORIGIN=http://localhost:5112
+RUN mkdir -p /data
+VOLUME ["/data"]
+EXPOSE 8112
+HEALTHCHECK --interval=10s --timeout=3s --start-period=5s --retries=5 \
+  CMD curl -fsS http://127.0.0.1:8112/api/health || exit 1
+ENTRYPOINT ["/usr/local/bin/webhook-inspector-api"]
