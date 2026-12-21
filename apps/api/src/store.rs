@@ -516,3 +516,212 @@ pub fn base64_decode(s: &str) -> Option<Vec<u8>> {
     }
     Some(out)
 }
+
+#[cfg(test)]
+mod tests {
+    //! Store-level tests: in-memory SQLite, real migrations, no network, no port.
+    //! These exercise the behaviours the HTTP smoke test observed end-to-end:
+    //! bin creation + validation, capture sequencing, cursor listing, full
+    //! request detail, replay provenance, retention/clear/delete and the
+    //! not-found paths.
+    use super::*;
+    use rusqlite::Connection;
+
+    fn db() -> Connection {
+        let conn = Connection::open_in_memory().expect("open in-memory sqlite");
+        crate::db::migrate(&conn).expect("apply migrations");
+        conn
+    }
+
+    fn make_bin(conn: &mut Connection) -> Bin {
+        insert_bin(
+            conn,
+            Some("audit bin".to_string()),
+            3600,
+            500,
+            None,
+            "http://localhost:8112",
+        )
+        .expect("insert bin")
+    }
+
+    fn capture<'a>(bin: &'a Bin, path: &str, body: &str, replay_of: Option<String>) -> NewRequest<'a> {
+        NewRequest {
+            bin,
+            method: "POST".to_string(),
+            path: path.to_string(),
+            query_json: serde_json::json!({}),
+            headers_json: serde_json::json!({"content-type": "application/json"}),
+            body: Some(body.as_bytes().to_vec()),
+            body_encoding: BodyEncoding::Utf8,
+            content_type: Some("application/json".to_string()),
+            body_truncated: false,
+            declared_size: Some(body.len() as i64),
+            source_ip: Some("127.0.0.1".to_string()),
+            user_agent: Some("audit-test".to_string()),
+            replay_of,
+        }
+    }
+
+    #[test]
+    fn insert_bin_creates_a_slug_and_capture_url() {
+        let mut conn = db();
+        let bin = make_bin(&mut conn);
+        assert!(!bin.slug.is_empty(), "slug must be generated");
+        assert!(bin.slug.len() >= 8, "slug must be unguessable, got {}", bin.slug);
+        let url = bin.capture_url.expect("capture_url must be populated");
+        assert!(url.ends_with(&bin.slug), "capture_url must end with the slug: {url}");
+        assert_eq!(bin.request_count, 0);
+        assert_eq!(bin.ttl_seconds, 3600);
+        assert_eq!(bin.max_requests, 500);
+        assert!(!bin.is_locked);
+    }
+
+    #[test]
+    fn insert_bin_rejects_out_of_range_ttl() {
+        let mut conn = db();
+        for bad in [0_i64, 59, 604_801] {
+            let err = insert_bin(&mut conn, None, bad, 500, None, "http://localhost:8112")
+                .expect_err("ttl out of range must be rejected");
+            assert!(
+                matches!(err, AppError::Validation { .. }),
+                "expected Validation error for ttl {bad}, got {err:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn insert_bin_rejects_out_of_range_max_requests() {
+        let mut conn = db();
+        for bad in [0_i64, 5001] {
+            let err = insert_bin(&mut conn, None, 3600, bad, None, "http://localhost:8112")
+                .expect_err("max_requests out of range must be rejected");
+            assert!(matches!(err, AppError::Validation { .. }));
+        }
+    }
+
+    #[test]
+    fn captures_get_sequential_seq_and_increment_the_bin_counter() {
+        let mut conn = db();
+        let bin = make_bin(&mut conn);
+        let (id1, seq1, _) = insert_request(&mut conn, &capture(&bin, "/", "{\"a\":1}", None)).unwrap();
+        let (_id2, seq2, _) = insert_request(&mut conn, &capture(&bin, "/sub", "{\"b\":2}", None)).unwrap();
+        assert_eq!(seq1, 1);
+        assert_eq!(seq2, 2);
+        let stored = get_bin(&conn, &bin.slug).unwrap();
+        assert_eq!(stored.request_count, 2, "bin.request_count must track captures");
+        assert!(stored.last_activity_at.is_some());
+        // the returned id resolves to the stored request
+        let full = get_request_full(&conn, &id1).unwrap();
+        assert_eq!(full.seq, 1);
+    }
+
+    #[test]
+    fn list_requests_is_ordered_and_honours_the_cursor() {
+        let mut conn = db();
+        let bin = make_bin(&mut conn);
+        for p in ["/one", "/two", "/three"] {
+            insert_request(&mut conn, &capture(&bin, p, "{}", None)).unwrap();
+        }
+        let all = list_requests(&conn, &bin.id, None, 50, None, None).unwrap();
+        assert_eq!(all.len(), 3);
+        assert_eq!(
+            all.iter().map(|r| r.seq).collect::<Vec<_>>(),
+            vec![3, 2, 1],
+            "the list is newest-first (descending seq), matching the live API response"
+        );
+        // cursor: only rows after seq 2
+        let after = list_requests(&conn, &bin.id, Some(2), 50, None, None).unwrap();
+        assert_eq!(after.len(), 1);
+        assert_eq!(after[0].seq, 3);
+        // limit is honoured
+        let limited = list_requests(&conn, &bin.id, None, 2, None, None).unwrap();
+        assert_eq!(limited.len(), 2);
+    }
+
+    #[test]
+    fn get_request_full_returns_headers_and_body() {
+        let mut conn = db();
+        let bin = make_bin(&mut conn);
+        let body = "{\"event\":\"invoice.paid\"}";
+        let (id, _, _) = insert_request(&mut conn, &capture(&bin, "/hook-ish", body, None)).unwrap();
+        let full = get_request_full(&conn, &id).unwrap();
+        assert_eq!(full.method, "POST");
+        assert_eq!(full.path, "/hook-ish");
+        assert_eq!(full.size_bytes, body.len() as i64);
+        assert_eq!(full.headers["content-type"], "application/json");
+        let stored_text = full.body_text.as_deref().expect("body text must be stored");
+        assert_eq!(stored_text, body);
+    }
+
+    #[test]
+    fn replay_records_its_provenance() {
+        let mut conn = db();
+        let bin = make_bin(&mut conn);
+        let (origin_id, _, _) = insert_request(&mut conn, &capture(&bin, "/", "{\"x\":1}", None)).unwrap();
+        let (replay_id, _, _) = insert_request(
+            &mut conn,
+            &capture(&bin, "/__replay/whatever", "{\"x\":1}", Some(origin_id.clone())),
+        )
+        .unwrap();
+        let replayed = get_request_full(&conn, &replay_id).unwrap();
+        assert_eq!(replayed.replay_of.as_deref(), Some(origin_id.as_str()));
+        let original = get_request_full(&conn, &origin_id).unwrap();
+        assert!(original.replay_of.is_none(), "the original capture is not a replay");
+    }
+
+    #[test]
+    fn clear_bin_removes_captures_but_keeps_the_bin() {
+        let mut conn = db();
+        let bin = make_bin(&mut conn);
+        insert_request(&mut conn, &capture(&bin, "/", "{}", None)).unwrap();
+        let removed = clear_bin(&mut conn, &bin.slug).unwrap();
+        assert_eq!(removed, 1);
+        assert_eq!(list_requests(&conn, &bin.id, None, 50, None, None).unwrap().len(), 0);
+        let stored = get_bin(&conn, &bin.slug).unwrap();
+        assert_eq!(stored.request_count, 0, "clear must reset the counter");
+    }
+
+    #[test]
+    fn delete_bin_removes_it() {
+        let mut conn = db();
+        let bin = make_bin(&mut conn);
+        delete_bin(&mut conn, &bin.slug).unwrap();
+        let err = get_bin(&conn, &bin.slug).expect_err("deleted bin must be gone");
+        assert!(matches!(err, AppError::NotFound { .. }), "got {err:?}");
+    }
+
+    #[test]
+    fn unknown_bin_and_unknown_request_are_not_found() {
+        let conn = db();
+        assert!(matches!(
+            get_bin(&conn, "does-not-exist").expect_err("unknown slug"),
+            AppError::NotFound { .. }
+        ));
+        assert!(matches!(
+            get_request_full(&conn, "no-such-request").expect_err("unknown request"),
+            AppError::NotFound { .. }
+        ));
+    }
+
+    #[test]
+    fn expired_bins_are_reported_as_expired() {
+        let mut conn = db();
+        let mut bin = make_bin(&mut conn);
+        bin.expires_at = Some("2000-01-01T00:00:00.000Z".to_string());
+        assert!(is_bin_expired(&bin), "a past expires_at must read as expired");
+        bin.expires_at = Some("2999-01-01T00:00:00.000Z".to_string());
+        assert!(!is_bin_expired(&bin), "a future expires_at must not read as expired");
+        bin.expires_at = None;
+        assert!(!is_bin_expired(&bin), "a bin without expires_at is not expired");
+    }
+
+    #[test]
+    fn base64_round_trips_binary_payloads() {
+        let raw: Vec<u8> = (0u16..=255).map(|b| b as u8).collect();
+        let encoded = base64_encode(&raw);
+        let decoded = base64_decode(&encoded).expect("decode must succeed");
+        assert_eq!(decoded, raw, "encode→decode must be lossless");
+        assert!(base64_decode("!!!not base64!!!").is_none(), "invalid input must return None");
+    }
+}
