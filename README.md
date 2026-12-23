@@ -92,3 +92,10 @@ inside the backend container — there is deliberately no external DB port.
 - `pnpm --filter @webhook-inspector/web test` — vitest unit tests
 - `cargo build --release` (in `apps/api`) — backend
 - `apps/web/VISUAL_SMOKE.md` — manual design-system checklist
+
+## Verification & limits
+
+- Automated: 12 Rust store tests (`cargo test --locked`), 10 web unit tests, `svelte-check` 0 errors, web build.
+- Local Docker stack verified end to end: nginx (5112) → Axum (8112) with the SQLite volume; bin create → capture → request detail → `curl` export → replay (with `replayOf` provenance) → SSE `capture` event over `/api/events/:slug`.
+- Local/self-hosted only — there is no hosted demo. The SSE fan-out hub is in-memory and single-replica (no shared bus) and SQLite is a single-node file, so run one backend instance.
+- `REPLAY_ALLOW_PRIVATE` defaults to `true` for local use; set it to `false` when replaying to third-party targets.
