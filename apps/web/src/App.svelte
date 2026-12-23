@@ -74,7 +74,7 @@
       <EmptyState
         icon="!"
         title="Something broke"
-        hint={String(error?.message ?? error)}
+        hint={error instanceof Error ? error.message : String(error)}
       >
         <Button text="Retry" variant="primary" onClick={reset} />
       </EmptyState>

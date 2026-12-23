@@ -76,7 +76,7 @@
       </tbody>
     </table>
   {:else if selected === 'hex' && bodyBase64}
-    <HexPreview {bodyBase64} />
+    <HexPreview base64={bodyBase64} />
   {:else}
     <div class="viewer scroll">
       {#if isJson && encoding === 'utf8'}

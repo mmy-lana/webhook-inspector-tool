@@ -1,0 +1,54 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+
+      # pnpm must be on PATH before setup-node's cache: pnpm step.
+      - uses: pnpm/action-setup@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build shared package
+        run: pnpm --filter @webhook-inspector/shared build
+
+      - name: Type-check shared package
+        run: pnpm --filter @webhook-inspector/shared lint
+
+      - name: Svelte type-check
+        run: pnpm --filter @webhook-inspector/web lint
+
+      - name: Web unit tests
+        run: pnpm --filter @webhook-inspector/web test
+
+      - name: Web build
+        run: pnpm --filter @webhook-inspector/web build
+
+  api:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: dtolnay/rust-toolchain@stable
+
+      - name: Rust tests
+        run: cargo test --locked
