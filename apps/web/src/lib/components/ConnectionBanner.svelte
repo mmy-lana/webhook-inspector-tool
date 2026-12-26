@@ -4,15 +4,13 @@
   let { state, onRetry }: { state: ConnectionState; onRetry?: () => void } = $props();
 </script>
 
-{#if state !== 'live'}
+<!-- Only a confirmed failure merits an alert strip. Before the first frame the
+     stream state is unknown, and the header status chip says "Listening…". -->
+{#if state === 'offline'}
   <div class="banner {state}" role="status">
-    {#if state === 'connecting'}
-      <span class="dot"></span> connecting…
-    {:else}
-      <span class="dot"></span> connection lost, retrying…
-      {#if onRetry}
-        <button type="button" onclick={onRetry}>retry now</button>
-      {/if}
+    <span class="dot"></span> connection lost, retrying…
+    {#if onRetry}
+      <button type="button" onclick={onRetry}>retry now</button>
     {/if}
   </div>
 {/if}

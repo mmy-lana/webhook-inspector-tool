@@ -5,6 +5,8 @@
   import { feed, resetFeed, upsertRequest, clearFeed, sortFeedBySeq } from '../stores/app.svelte';
   import RequestRow from './RequestRow.svelte';
   import ConnectionBanner from './ConnectionBanner.svelte';
+  import FilterBar from './FilterBar.svelte';
+  import { filterRequests } from '../requestFilter';
   import EmptyState from './EmptyState.svelte';
   import IconButton from './IconButton.svelte';
   import CopyButton from './CopyButton.svelte';
@@ -36,11 +38,7 @@
   const captureUrl = $derived(bin.captureUrl ?? `http://localhost:8112/hook/${bin.slug}`);
 
   const visible = $derived(
-    feed.requests.filter(
-      (r) =>
-        (filterMethods.length === 0 || filterMethods.includes(r.method)) &&
-        (!filterQuery || r.path.toLowerCase().includes(filterQuery.toLowerCase())),
-    ),
+    filterRequests(feed.requests, { query: filterQuery, methods: filterMethods }),
   );
 
   async function loadHistory(): Promise<void> {
@@ -194,12 +192,26 @@
       <IconButton icon="settings" ariaLabel="Bin settings" onClick={openSettings} />
     </div>
     <span class="counts">{visible.length} requests</span>
+    <!-- Always-visible SSE state: the banner only appears when the stream is not
+        live, which used to leave "connected" indistinguishable from "never
+        connected". -->
+    <span class="sse-status" data-state={feed.connection} role="status" aria-live="polite">
+      <span class="sse-dot" aria-hidden="true"></span>{feed.connection === 'live' ? 'Live' : feed.connection === 'connecting' ? 'Listening…' : 'Reconnecting…'}
+    </span>
   </header>
 
   <SplitPane initialSplit={0.45} minPanePx={320}>
     {#snippet left()}
     <div class="feed-col">
       <ConnectionBanner state={feed.connection} onRetry={connect} />
+      <FilterBar
+        methods={filterMethods}
+        onMethodsChange={(m) => (filterMethods = m)}
+        query={filterQuery}
+        onQueryChange={(q) => (filterQuery = q)}
+        total={feed.requests.length}
+        visible={visible.length}
+      />
       {#if !atBottom && feed.pendingNew > 0}
         <button type="button" class="jump-pill" onclick={jumpToLatest}>
           {feed.pendingNew} new — jump to latest
@@ -329,6 +341,23 @@
     color: var(--color-text-faint);
     white-space: nowrap;
   }
+  .sse-status {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    color: var(--color-text-muted);
+    font-family: var(--font-mono);
+    font-size: var(--text-code);
+    white-space: nowrap;
+  }
+  .sse-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--color-ok, var(--color-good, #3fb950));
+  }
+  .sse-status[data-state='connecting'] .sse-dot { background: var(--color-text-muted); }
+  .sse-status[data-state='offline'] .sse-dot { background: var(--color-err); }
   .feed-col {
     display: flex;
     flex-direction: column;

@@ -42,7 +42,7 @@
       {/each}
       <input
         type="search"
-        placeholder="Search path / headers…"
+        placeholder="Search path…"
         value={query}
         oninput={(e) => onQueryChange((e.currentTarget as HTMLInputElement).value)}
         aria-label="Search requests"

@@ -59,6 +59,10 @@ export class SseClient {
             this.handlers.onState('live');
             return;
           }
+          // Any frame proves the stream is open. Behind a reverse proxy the
+          // EventSource `open` event can arrive only when the first bytes are
+          // flushed, so the first event is also a reliable "we are live" signal.
+          this.handlers.onState('live');
           this.handlers.onEvent(JSON.parse((e as MessageEvent).data) as SseEvent);
         } catch {
           // malformed frame — ignore, next frames heal via cursor

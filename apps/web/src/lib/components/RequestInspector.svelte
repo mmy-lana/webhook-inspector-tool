@@ -270,6 +270,18 @@
     text-overflow: ellipsis;
     white-space: nowrap;
     max-width: 40%;
+    min-width: 0;
+  }
+  @media (max-width: 640px) {
+    /* A long URL keeps its own row instead of fighting the actions for it. */
+    .strip { align-items: flex-start; gap: 4px 8px; }
+    .path { max-width: 100%; flex: 1 1 100%; order: 2; }
+    .meta { order: 3; flex-basis: 100%; }
+    .actions { order: 1; margin-left: auto; }
+  }
+  .kv td, .kv th {
+    overflow-wrap: anywhere;
+    word-break: break-word;
   }
   .meta {
     color: var(--color-text-faint);
